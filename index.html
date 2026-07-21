@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simrace Telemetry Viewer</title>
+    <!-- Include PapaParse for CSV parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Include ECharts for high-performance dynamic charting -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #0f111a;
+            --panel-bg: #1a1d2d;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent-color: #3b82f6;
+            --accent-hover: #2563eb;
+            --border-color: #2e334a;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            padding: 20px 30px;
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.025em;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .upload-container {
+            position: relative;
+        }
+
+        .upload-btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .upload-btn:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .upload-btn:active {
+            transform: translateY(0);
+        }
+
+        input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+
+        main {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-container {
+            flex: 1;
+            background-color: var(--panel-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        #chart {
+            width: 100%;
+            height: 100%;
+        }
+
+        .loading-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(26, 29, 45, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            border-radius: 12px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .loading-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            border-top-color: var(--accent-color);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Simrace Telemetry</h1>
+        <div class="upload-container">
+            <button class="upload-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                Load CSV Data
+            </button>
+            <input type="file" id="csvFileInput" accept=".csv" />
+        </div>
+    </header>
+
+    <main>
+        <div class="chart-container">
+            <div id="loading" class="loading-overlay">
+                <div class="spinner"></div>
+            </div>
+            <div id="empty-state" class="empty-state">
+                <p>Please load a CSV file to view telemetry.</p>
+            </div>
+            <div id="chart"></div>
+        </div>
+    </main>
+
+    <script>
+        const chartDom = document.getElementById('chart');
+        let myChart = echarts.init(chartDom, 'dark', { backgroundColor: 'transparent' });
+        const fileInput = document.getElementById('csvFileInput');
+        const loadingOverlay = document.getElementById('loading');
+        const emptyState = document.getElementById('empty-state');
+
+        window.addEventListener('resize', () => {
+            myChart.resize();
+        });
+
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            loadingOverlay.classList.add('active');
+            emptyState.style.display = 'none';
+
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    processData(results.data);
+                },
+                error: function(error) {
+                    console.error("Error parsing CSV:", error);
+                    loadingOverlay.classList.remove('active');
+                    alert("Error parsing CSV file.");
+                }
+            });
+        });
+
+        function processData(data) {
+            const timeData = [];
+            const accData = [];
+            const brakeData = [];
+
+            // Example format: 2026-07-16 23:08:12,100%,0%
+            data.forEach(row => {
+                const timestamp = row["created_at"];
+                let acc = row["Acceleration"];
+                let brake = row["Braking"];
+
+                if (timestamp && acc !== undefined && brake !== undefined) {
+                    timeData.push(timestamp);
+                    // Remove % and parse as float
+                    accData.push(parseFloat(acc.replace('%', '')));
+                    brakeData.push(parseFloat(brake.replace('%', '')));
+                }
+            });
+
+            renderChart(timeData, accData, brakeData);
+            loadingOverlay.classList.remove('active');
+        }
+
+        function renderChart(timeData, accData, brakeData) {
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {
+                        type: 'cross',
+                        label: {
+                            backgroundColor: '#283b56'
+                        }
+                    },
+                    backgroundColor: 'rgba(26, 29, 45, 0.9)',
+                    borderColor: '#2e334a',
+                    textStyle: {
+                        color: '#e2e8f0'
+                    }
+                },
+                legend: {
+                    data: ['Acceleration (%)', 'Braking (%)'],
+                    textStyle: {
+                        color: '#e2e8f0'
+                    }
+                },
+                toolbox: {
+                    show: true,
+                    feature: {
+                        dataZoom: {
+                            yAxisIndex: 'none'
+                        },
+                        restore: {},
+                        saveAsImage: {}
+                    },
+                    iconStyle: {
+                        borderColor: '#94a3b8'
+                    }
+                },
+                dataZoom: [
+                    {
+                        type: 'inside',
+                        start: 0,
+                        end: 100
+                    },
+                    {
+                        start: 0,
+                        end: 100,
+                        height: 20,
+                        bottom: 10,
+                        borderColor: 'transparent',
+                        backgroundColor: '#1a1d2d',
+                        fillerColor: 'rgba(59, 130, 246, 0.2)',
+                        handleStyle: {
+                            color: '#3b82f6',
+                            borderColor: '#60a5fa'
+                        },
+                        textStyle: {
+                            color: '#94a3b8'
+                        }
+                    }
+                ],
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: timeData,
+                    axisLine: { lineStyle: { color: '#2e334a' } },
+                    axisLabel: { color: '#94a3b8' }
+                },
+                yAxis: {
+                    type: 'value',
+                    max: 100,
+                    min: 0,
+                    axisLine: { lineStyle: { color: '#2e334a' } },
+                    splitLine: { lineStyle: { color: '#2e334a', type: 'dashed' } },
+                    axisLabel: { color: '#94a3b8', formatter: '{value} %' }
+                },
+                series: [
+                    {
+                        name: 'Acceleration (%)',
+                        type: 'line',
+                        data: accData,
+                        smooth: true,
+                        symbol: 'none',
+                        lineStyle: {
+                            width: 2,
+                            color: '#10b981' // emerald
+                        },
+                        itemStyle: { color: '#10b981' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(16, 185, 129, 0.4)' },
+                                { offset: 1, color: 'rgba(16, 185, 129, 0.0)' }
+                            ])
+                        }
+                    },
+                    {
+                        name: 'Braking (%)',
+                        type: 'line',
+                        data: brakeData,
+                        smooth: true,
+                        symbol: 'none',
+                        lineStyle: {
+                            width: 2,
+                            color: '#ef4444' // red
+                        },
+                        itemStyle: { color: '#ef4444' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(239, 68, 68, 0.4)' },
+                                { offset: 1, color: 'rgba(239, 68, 68, 0.0)' }
+                            ])
+                        }
+                    }
+                ]
+            };
+
+            myChart.setOption(option, true);
+        }
+    </script>
+</body>
+</html>
