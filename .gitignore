@@ -1,0 +1,17 @@
+# Temporary & intermediate files
+.tmp/
+*.tmp
+
+# Environment variables & secrets
+.env
+
+# Credentials & tokens
+credentials.json
+token.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/

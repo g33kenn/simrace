@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Simrace Telemetry Viewer | Optimized Mobile & Desktop</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Include ECharts for dynamic charting -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                </div>
+                <div class="brand-title">Simrace Telemetry</div>
+            </div>
+
+            <div class="header-actions">
+                <button id="demoBtn" class="btn btn-secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    Try Demo Data
+                </button>
+                <div class="file-btn-wrapper">
+                    <button class="btn btn-primary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        Upload CSV
+                    </button>
+                    <input type="file" id="csvFileInput" accept=".csv" />
+                </div>
+            </div>
+        </header>
+
+        <!-- Control Bar -->
+        <div class="control-bar" id="controlBar" style="display: none;">
+            <div class="channel-pills" id="channelPills"></div>
+
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <div class="perf-toggle">
+                    <label class="switch">
+                        <input type="checkbox" id="smoothToggle">
+                        <span class="slider"></span>
+                    </label>
+                    <span>Line Smooth</span>
+                </div>
+
+                <div class="perf-toggle">
+                    <label class="switch">
+                        <input type="checkbox" id="lttbToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <span>LTTB Sampling</span>
+                </div>
+
+                <button id="resetZoomBtn" class="btn btn-outline" style="min-height: 32px; padding: 4px 10px; font-size: 0.78rem;">
+                    Reset View
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Chart Content -->
+        <main class="main-content">
+            <div class="chart-card">
+                <div id="loadingOverlay" class="loading-overlay">
+                    <div class="spinner"></div>
+                    <div id="loadingText" class="loading-text">Processing CSV data...</div>
+                </div>
+
+                <div id="emptyState" class="empty-state">
+                    <div class="empty-icon">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10"></line>
+                            <line x1="12" y1="20" x2="12" y2="4"></line>
+                            <line x1="6" y1="20" x2="6" y2="14"></line>
+                        </svg>
+                    </div>
+                    <div class="empty-title">Telemetry Data Viewer</div>
+                    <div class="empty-desc">Upload your simrace telemetry CSV or click "Try Demo Data" to test mobile touch zooming & fast dynamic rendering.</div>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+                        <button id="emptyDemoBtn" class="btn btn-primary">Load Sample Telemetry</button>
+                    </div>
+                </div>
+
+                <div id="chart"></div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="stats-group" id="statsBar" style="margin-top: 10px; display: none;">
+                <div class="stat-item">Rows: <span id="statRows">0</span></div>
+                <div class="stat-item">Duration: <span id="statDuration">0s</span></div>
+                <div class="stat-item">Max Speed: <span id="statMaxSpeed">N/A</span></div>
+                <div class="stat-item">Rendering: <span id="statRenderMode">LTTB Fast</span></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="demo-data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
